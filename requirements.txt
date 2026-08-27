@@ -1,0 +1,9 @@
+streamlit
+openai
+langchain
+langchain-openai
+langgraph
+python-dotenv
+fastapi
+uvicorn
+httpx
