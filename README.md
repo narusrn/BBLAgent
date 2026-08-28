@@ -229,24 +229,28 @@ data: [DONE]
 ## Installation & running
 
 ```bash
-# 1. Create and activate a virtual environment
+# 1. Clone the repo
+git clone https://github.com/narusrn/BBLAgent.git
+cd BBLAgent
+
+# 2. Create and activate a virtual environment
 python -m venv .venv
 .venv\Scripts\activate        # Windows
 # source .venv/bin/activate   # macOS/Linux
 
-# 2. Install dependencies
+# 3. Install dependencies
 pip install -r requirements.txt
 
-# 3. Configure environment
+# 4. Configure environment
 cp .env.example .env
 # then fill in OPENAI_API_KEY (or the Azure OPTION B block) and API_KEY
 # generate an API_KEY: python -c "import secrets; print(secrets.token_urlsafe(32))"
 
-# 4. Run the API
+# 5. Run the API
 uvicorn api.main:app --reload
 # -> http://127.0.0.1:8000/docs
 
-# 5. Run the chat UI (separate terminal — no need for the API to be running;
+# 6. Run the chat UI (separate terminal — no need for the API to be running;
 #    it calls the agents in-process, same as it will on Streamlit Cloud)
 streamlit run streamlit_app.py
 # -> http://localhost:8501
