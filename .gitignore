@@ -5,5 +5,7 @@ env
 .venv/
 venv/
 .streamlit/secrets.toml
+agents/memory/
 *.docx
+.~lock.*#
 test_*.py

@@ -2,7 +2,10 @@ streamlit
 openai
 langchain
 langchain-openai
+langchain-text-splitters
 langgraph
+langgraph-checkpoint-sqlite
+aiosqlite
 python-dotenv
 fastapi
 uvicorn
