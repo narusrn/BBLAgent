@@ -68,15 +68,23 @@ def _load_documents():
     return splitter.create_documents([text])
 
 
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "text-embedding-3-large")
+
+
 @lru_cache(maxsize=1)
 def _get_retriever():
     # NOTE: OpenAIEmbeddings specifically (not agents.llm.get_llm's Azure/OpenAI
     # switch) — the test brief's Azure resource only grants a chat deployment
     # (gpt-5-mini), no embeddings deployment, so this only works with
     # LLM_PROVIDER=openai / a real OPENAI_API_KEY set.
+    # text-embedding-3-large, not the default ada-002: verified with a Thai
+    # query ("พนักงานลาพักร้อนได้กี่วันต่อปี?") that ada-002 and 3-small both
+    # ranked the wrong policy chunk first (cross-lingual match too weak) while
+    # 3-large ranked the correct one — this knowledge base gets asked about in
+    # both English and Thai.
     vectorstore = InMemoryVectorStore.from_documents(
         documents=_load_documents(),
-        embedding=OpenAIEmbeddings(),
+        embedding=OpenAIEmbeddings(model=EMBEDDING_MODEL),
     )
     return vectorstore.as_retriever(search_kwargs={"k": RETRIEVER_TOP_K})
 
@@ -142,15 +150,23 @@ def route_on_tool_calls(state: RetrieverState) -> str:
 
 def retrieve_node(state: RetrieverState) -> dict:
     """Not a generic ToolNode: also writes state["snippets"] directly, so the
-    parent graph gets results without an extra extraction node."""
-    tool_call = state["retriever_messages"][-1].tool_calls[0]
-    result = retrieve_knowledge_base.invoke(tool_call["args"])
-    tool_message = ToolMessage(content=result, tool_call_id=tool_call["id"])
-    return {"retriever_messages": [tool_message], "snippets": [result]}
+    parent graph gets results without an extra extraction node.
+
+    The model can emit more than one tool call in a single turn (e.g. trying
+    a few phrasings at once) — every one of them needs a matching ToolMessage,
+    or the next LLM call 400s with "tool_calls must be followed by tool
+    messages responding to each tool_call_id" (reproduced with a Thai query
+    that triggered 3 parallel tool calls)."""
+    tool_calls = state["retriever_messages"][-1].tool_calls
+    tool_messages = [
+        ToolMessage(content=retrieve_knowledge_base.invoke(tc["args"]), tool_call_id=tc["id"])
+        for tc in tool_calls
+    ]
+    return {"retriever_messages": tool_messages, "snippets": [tm.content for tm in tool_messages]}
 
 
 def grade_documents(state: RetrieverState) -> str:
-    context = state["snippets"][-1] if state["snippets"] else ""
+    context = "\n\n".join(state["snippets"]) if state.get("snippets") else ""
 
     grader = get_llm(temperature=0).with_structured_output(GradeDocuments)
     prompt = _agent_prompt("grade").format(question=state["query"], context=context)
