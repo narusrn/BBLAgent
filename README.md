@@ -24,8 +24,7 @@ agents/
 ├── prompts/                 # All agent prompts live here as .md files
 │   ├── data_retriever.md     # frontmatter (routable-agent identity) + system/grade/rewrite sections
 │   ├── report_generator.md   # frontmatter + system prompt
-│   └── orchestrator/
-│       └── supervisor.md     # template (not a routable agent) — {current_datetime}/{team_section}
+│   └── _supervisor.md        # template (not a routable agent) — {current_datetime}/{team_section}
 └── memory/                  # gitignored: checkpoints.sqlite, <session_id>.jsonl, runs.jsonl
 api/
 ├── main.py               # FastAPI app, middleware, error handlers, /, /health

@@ -93,6 +93,8 @@ def load_agents() -> dict[str, dict]:
     (TTL-cached) is what the rest of this module actually calls."""
     agents = {}
     for path in sorted(PROMPTS_DIR.glob("*.md")):
+        if path.name.startswith("_"):
+            continue  # internal template, not a routable agent (see get_supervisor_prompt)
         match = _FRONTMATTER_RE.match(path.read_text(encoding="utf-8"))
         if not match:
             logger.warning("agents/prompts/%s has no frontmatter, skipping", path.name)
@@ -217,16 +219,15 @@ def handoff_to_agent(
     )
 
 
-_SUPERVISOR_PROMPT_PATH = Path(__file__).parent / "prompts" / "orchestrator" / "supervisor.md"
+_SUPERVISOR_PROMPT_PATH = PROMPTS_DIR / "_supervisor.md"
 
 
 def get_supervisor_prompt() -> str:
-    """Template in its own subfolder (not agents/prompts/*.md directly) so
-    load_agents()'s frontmatter scan doesn't pick it up or list "supervisor"
-    as a hand-off-able agent — same reasoning as retriever.py's grade/rewrite
-    prompts. team_section rebuilds from get_agents() (TTL-cached); current
-    time is stamped fresh on every call, same as the reference this supervisor
-    pattern was adapted from."""
+    """Leading underscore (not agents/prompts/*.md picked up by load_agents())
+    so it's never listed as a hand-off-able agent — same reasoning as
+    retriever.py's grade/rewrite prompts. team_section rebuilds from
+    get_agents() (TTL-cached); current time is stamped fresh on every call,
+    same as the reference this supervisor pattern was adapted from."""
     template = _SUPERVISOR_PROMPT_PATH.read_text(encoding="utf-8")
     team_section = "\n".join(f"- {name}: {desc}" for name, desc in get_agents().items())
     return template.format(

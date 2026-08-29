@@ -27,7 +27,6 @@ opaque node.
 
 import logging
 import os
-import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal, TypedDict
@@ -107,23 +106,33 @@ class GradeDocuments(BaseModel):
     binary_score: Literal["yes", "no"] = Field(description="Are the retrieved docs relevant to the question?")
 
 
-_SECTION_RE = re.compile(r"^##\s+(\w+)\s*$", re.MULTILINE)
+# Only the system prompt lives in agents/prompts/data_retriever.md (it needs
+# routable-agent frontmatter for load_agents() to find it). The grade/rewrite
+# templates below are internal to this agent's own retry loop, not something
+# a supervisor ever routes to, so they're plain constants here instead.
+GRADE_PROMPT = """\
+You are grading whether a retrieved document is relevant to a user question.
+
+Retrieved document:
+{context}
+
+User question: {question}
+
+If the document contains information related to the question, grade it 'yes', else 'no'."""
+
+REWRITE_PROMPT = """\
+This question didn't retrieve a relevant document from the knowledge base:
+-------
+{question}
+-------
+Reason about the underlying intent and rewrite it as a clearer, more specific
+question likely to retrieve a better match. Return only the rewritten question."""
 
 
-def _agent_prompt(section: str) -> str:
-    """agents/prompts/data_retriever.md holds all three of this agent's prompts
-    in one file, split by '## <name>' headers: the text before any header is
-    the system prompt (section="system"); '## grade' and '## rewrite' are the
-    grading and query-rewrite templates. One file, since all three belong to
-    this one agent, instead of three files scattered across a folder."""
+def _system_prompt() -> str:
     from agents.orchestrator import load_agents  # local import: avoids a module-load-time cycle
 
-    body = load_agents()["data_retriever"]["body"]
-    parts = _SECTION_RE.split(body)
-    sections = {"system": parts[0].strip()}
-    for i in range(1, len(parts), 2):
-        sections[parts[i]] = parts[i + 1].strip()
-    return sections[section]
+    return load_agents()["data_retriever"]["body"]
 
 
 def generate_query_or_respond(state: RetrieverState) -> dict:
@@ -135,7 +144,7 @@ def generate_query_or_respond(state: RetrieverState) -> dict:
     history = state.get("retriever_messages") or []
     seed: list[BaseMessage] = []
     if not history:
-        seed = [SystemMessage(content=_agent_prompt("system")), HumanMessage(content=state["query"])]
+        seed = [SystemMessage(content=_system_prompt()), HumanMessage(content=state["query"])]
         history = seed
 
     llm = get_llm(temperature=0).bind_tools([retrieve_knowledge_base])
@@ -169,7 +178,7 @@ def grade_documents(state: RetrieverState) -> str:
     context = "\n\n".join(state["snippets"]) if state.get("snippets") else ""
 
     grader = get_llm(temperature=0).with_structured_output(GradeDocuments)
-    prompt = _agent_prompt("grade").format(question=state["query"], context=context)
+    prompt = GRADE_PROMPT.format(question=state["query"], context=context)
     result = grader.invoke(prompt)
 
     if result.binary_score == "yes":
@@ -182,7 +191,7 @@ def grade_documents(state: RetrieverState) -> str:
 
 def rewrite_question(state: RetrieverState) -> dict:
     llm = get_llm(temperature=0)
-    response = llm.invoke(_agent_prompt("rewrite").format(question=state["query"]))
+    response = llm.invoke(REWRITE_PROMPT.format(question=state["query"]))
     logger.info("retriever: rewrite attempt %d: %r -> %r", state.get("retries", 0) + 1, state["query"], response.content)
     return {
         "retriever_messages": [HumanMessage(content=response.content)],
