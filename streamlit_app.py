@@ -24,6 +24,26 @@ except Exception:
 from agents.runner import stream_events  # noqa: E402 (must follow the env setup above)
 
 st.set_page_config(page_title="BBLAgent Chat", page_icon="💬")
+
+# Same token api/routes/chat.py checks via the X-API-Key header (see
+# require_api_key there) — gates this page too, since Streamlit Cloud has no
+# concept of per-request headers. No API_KEY configured (e.g. local dev
+# without a .env) skips the gate entirely.
+API_KEY = os.environ.get("API_KEY")
+if "authed" not in st.session_state:
+    st.session_state.authed = not API_KEY
+
+if not st.session_state.authed:
+    st.title("🔒 BBL Assistant")
+    token = st.text_input("Access token", type="password")
+    if token:
+        if token == API_KEY:
+            st.session_state.authed = True
+            st.rerun()
+        else:
+            st.error("Invalid token")
+    st.stop()
+
 st.title("💬 BBLAgent — RAG Chat (test)")
 
 if "session_id" not in st.session_state:
