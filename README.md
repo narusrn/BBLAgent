@@ -203,6 +203,8 @@ Full interactive docs at `/docs` (Swagger) or `/redoc` once running.
 |---|---|---|
 | `GET` | `/health` | Liveness/readiness — status, uptime, environment |
 | `POST` | `/api/v1/chat/completion` | The chat endpoint (below) |
+| `GET` | `/api/v1/runs` | JSON dump of `agents/memory/runs.jsonl` — powers `/dashboard` below |
+| `GET` | `/dashboard` | Monitoring dashboard (see below) |
 
 **`POST /api/v1/chat/completion`** — header `X-API-Key: <API_KEY>` required.
 
@@ -222,6 +224,16 @@ data: {"type": "content", "content": "**15 days** of annual leave..."}
 data: {"type": "usage", "input_tokens": 991, "output_tokens": 165, "total_tokens": 1156, "latency": 6.16}
 data: [DONE]
 ```
+
+---
+
+## Monitoring dashboard
+
+`GET /dashboard` — a single self-contained HTML page (vanilla JS, no build step, no new dependency) reading every logged run from `GET /api/v1/runs` (which just serves back `agents/memory/runs.jsonl`, newest first, capped to 500). Both are gated behind the same `X-API-Key` as `/chat/completion` — each record holds a real user question/answer. The page itself is unauthenticated static HTML with no data in it; it asks for the token client-side (kept in `sessionStorage` for the tab) and sends it as `X-API-Key` on its own fetch, same pattern `streamlit_app.py` uses for its own login gate.
+
+Shows summary stats (total runs, success rate, avg latency, avg tokens), a latency-over-time chart (drawn on a plain `<canvas>`, no charting library), and a table of every run — click a row to expand the full record (question, answer, per-step trace, usage).
+
+![Runs dashboard](docs/dashboard-screenshot.png)
 
 ---
 
