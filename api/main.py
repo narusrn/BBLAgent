@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 load_dotenv()  # populate os.environ from .env before any route reads it
 
 from api.routes.chat import router
+from api.routes.dashboard import router as dashboard_router
 
 # Request ID: one value per in-flight request, readable from any logger anywhere
 # in the call stack (chat.py included) without threading it through function args.
@@ -58,6 +59,10 @@ TAGS_METADATA = [
     {
         "name": "System",
         "description": "Health check and service status.",
+    },
+    {
+        "name": "Dashboard",
+        "description": "Read-only monitoring over agents/memory/runs.jsonl — see /dashboard for the UI.",
     },
 ]
 
@@ -130,6 +135,7 @@ async def root():
         "message": "Welcome to BBLAgent API",
         "docs": "/docs",
         "redoc": "/redoc",
+        "dashboard": "/dashboard",
         "version": "1.0.0",
         "status": "ready",
     }
@@ -152,3 +158,4 @@ async def health_check():
 
 
 app.include_router(router)
+app.include_router(dashboard_router)
