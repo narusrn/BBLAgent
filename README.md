@@ -57,7 +57,7 @@ the Supervisor directly, skipping the RAG pipeline entirely (see
 
 `agents/orchestrator.py` defines the top-level graph; `agents/runner.py` runs it.
 
-![Orchestrator graph](docs/graph-overview.png)
+![Orchestrator graph](assets/graph-overview.png)
 
 | Node | What it does |
 |---|---|
@@ -74,7 +74,7 @@ the Supervisor directly, skipping the RAG pipeline entirely (see
 and rewrite-and-retry if the result wasn't actually relevant, instead of a
 single fire-and-forget similarity search.
 
-![Retriever graph](docs/graph-retriever.png)
+![Retriever graph](assets/graph-retriever.png)
 
 | Node | What it does |
 |---|---|
@@ -233,7 +233,7 @@ data: [DONE]
 
 Shows summary stats (total runs, success rate, avg latency, avg tokens), a latency-over-time chart (drawn on a plain `<canvas>`, no charting library), and a table of every run — click a row to expand the full record (question, answer, per-step trace, usage).
 
-![Runs dashboard](docs/dashboard-screenshot.png)
+![Runs dashboard](assets/dashboard-screenshot.png)
 
 ---
 
